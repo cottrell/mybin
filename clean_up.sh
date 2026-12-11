@@ -13,7 +13,8 @@
 #
 # USAGE:
 #   chmod +x clean_up.sh
-#   ./clean_up.sh
+#   ./clean_up.sh        # Interactive (prompts for each step)
+#   ./clean_up.sh -y     # Auto-confirm all steps
 #
 # SAFETY:
 #   - Prompts for confirmation before destructive operations
@@ -24,25 +25,33 @@
 
 set -euo pipefail
 
+AUTO_YES=false
+if [[ "${1:-}" == "-y" || "${1:-}" == "--yes" ]]; then
+  AUTO_YES=true
+fi
+
 # Create logs directory
 mkdir -p "$HOME/logs"
 TIMESTAMP=$(/bin/date +%Y-%m-%dT%H:%M:%S)
 LOG_FILE="$HOME/logs/cleanup_${TIMESTAMP}.log"
 
-{
-  echo "================================"
-  echo "System & Docker Cleanup Started"
-  echo "Timestamp: $TIMESTAMP"
-  echo "================================"
-  echo ""
+# Log header
+echo "================================" | tee -a "$LOG_FILE"
+echo "System & Docker Cleanup Started" | tee -a "$LOG_FILE"
+echo "Timestamp: $TIMESTAMP" | tee -a "$LOG_FILE"
+echo "================================" | tee -a "$LOG_FILE"
+echo "" | tee -a "$LOG_FILE"
 
-  # Function to prompt user (uses /dev/tty so prompts aren't buffered by tee)
+  # Function to prompt user
   prompt_user() {
     local question="$1"
+    if $AUTO_YES; then
+      echo "$question (y/n) y [auto]"
+      return 0
+    fi
     local response
-    printf "%s (y/n) " "$question" > /dev/tty
-    read -n 1 -r response < /dev/tty
-    echo "" > /dev/tty
+    read -p "$question (y/n) " -n 1 -r response
+    echo ""
     [[ $response =~ ^[Yy]$ ]]
   }
 
@@ -167,7 +176,5 @@ LOG_FILE="$HOME/logs/cleanup_${TIMESTAMP}.log"
   echo "Log saved to: $LOG_FILE"
   echo "================================"
   echo ""
-  echo "To check freed space, run:"
-  echo "  df -h"
-
-} 2>&1 | tee -a "$LOG_FILE"
+echo "To check freed space, run:"
+echo "  df -h"
