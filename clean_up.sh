@@ -8,7 +8,7 @@
 # - Package manager caches (apt)
 # - Unused dependencies
 # - Old journal logs
-# - Temporary files
+# - Old disabled Snap revisions
 # - Unused Docker images and containers
 #
 # USAGE:
@@ -36,12 +36,13 @@ LOG_FILE="$HOME/logs/cleanup_${TIMESTAMP}.log"
   echo "================================"
   echo ""
 
-  # Function to prompt user
+  # Function to prompt user (uses /dev/tty so prompts aren't buffered by tee)
   prompt_user() {
     local question="$1"
     local response
-    read -p "$question (y/n) " -n 1 -r response
-    echo ""
+    printf "%s (y/n) " "$question" > /dev/tty
+    read -n 1 -r response < /dev/tty
+    echo "" > /dev/tty
     [[ $response =~ ^[Yy]$ ]]
   }
 
@@ -87,17 +88,22 @@ LOG_FILE="$HOME/logs/cleanup_${TIMESTAMP}.log"
   echo ""
 
   # ============================================================================
-  # TEMPORARY FILES CLEANUP
+  # OLD SNAP REVISIONS CLEANUP
   # ============================================================================
-  echo "[4/5] Cleaning Temporary Files..."
-  if prompt_user "Clear temporary files (/tmp and /var/tmp)?"; then
-    echo "  → Clearing /tmp/*"
-    sudo rm -rf /tmp/*
-    echo "  → Clearing /var/tmp/*"
-    sudo rm -rf /var/tmp/*
-    echo "  ✓ Temporary files cleared"
+  if command -v snap &> /dev/null; then
+    echo "[4/5] Cleaning Old Snap Revisions..."
+    if prompt_user "Remove disabled (old) snap revisions?"; then
+      LANG=en_US.UTF-8 snap list --all | awk '/disabled/{print $1, $3}' | while read -r snapname revision; do
+        echo "  → Removing $snapname (revision $revision)"
+        sudo snap remove "$snapname" --revision="$revision"
+      done
+      echo "  ✓ Old snap revisions cleaned"
+    else
+      echo "  ✗ Skipped snap cleanup"
+    fi
   else
-    echo "  ✗ Skipped temp file cleanup"
+    echo "[4/5] Cleaning Old Snap Revisions..."
+    echo "  ⚠ Snap not installed, skipping"
   fi
   echo ""
 
@@ -129,6 +135,27 @@ LOG_FILE="$HOME/logs/cleanup_${TIMESTAMP}.log"
   else
     echo "[5/5] Docker Cleanup..."
     echo "  ⚠ Docker not installed, skipping"
+    echo ""
+  fi
+
+  # ============================================================================
+  # OPTIONAL DISK CLEANUP TOOLS (gdu, kondo)
+  # ============================================================================
+  if ! command -v gdu &> /dev/null; then
+    if prompt_user "gdu (fast disk usage analyzer) is not installed. Install via apt?"; then
+      echo "  → Running: sudo apt install -y gdu"
+      sudo apt install -y gdu
+      echo "  ✓ gdu installed"
+    fi
+    echo ""
+  fi
+
+  if ! command -v kondo &> /dev/null && command -v cargo &> /dev/null; then
+    if prompt_user "kondo (project build-artifact cleaner) is not installed. Install via cargo?"; then
+      echo "  → Running: cargo install kondo"
+      cargo install kondo
+      echo "  ✓ kondo installed"
+    fi
     echo ""
   fi
 
