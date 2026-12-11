@@ -176,5 +176,4 @@ echo "" | tee -a "$LOG_FILE"
   echo "Log saved to: $LOG_FILE"
   echo "================================"
   echo ""
-echo "To check freed space, run:"
-echo "  df -h"
+df -h /
