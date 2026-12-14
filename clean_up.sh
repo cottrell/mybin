@@ -35,12 +35,15 @@ mkdir -p "$HOME/logs"
 TIMESTAMP=$(/bin/date +%Y-%m-%dT%H:%M:%S)
 LOG_FILE="$HOME/logs/cleanup_${TIMESTAMP}.log"
 
+# Log all output to file and stdout
+exec > >(tee -a "$LOG_FILE") 2>&1
+
 # Log header
-echo "================================" | tee -a "$LOG_FILE"
-echo "System & Docker Cleanup Started" | tee -a "$LOG_FILE"
-echo "Timestamp: $TIMESTAMP" | tee -a "$LOG_FILE"
-echo "================================" | tee -a "$LOG_FILE"
-echo "" | tee -a "$LOG_FILE"
+echo "================================"
+echo "System & Docker Cleanup Started"
+echo "Timestamp: $TIMESTAMP"
+echo "================================"
+echo ""
 
   # Function to prompt user
   prompt_user() {
@@ -62,8 +65,6 @@ echo "" | tee -a "$LOG_FILE"
   if prompt_user "Clear apt package cache?"; then
     echo "  → Running: apt clean"
     sudo apt clean
-    echo "  → Running: apt autoclean"
-    sudo apt autoclean
     echo "  ✓ Apt cache cleared"
   else
     echo "  ✗ Skipped apt cache cleanup"
@@ -125,7 +126,7 @@ echo "" | tee -a "$LOG_FILE"
     # Prune containers older than 7 days (168 hours)
     if prompt_user "Prune Docker containers unused for 7+ days?"; then
       echo "  → Running: docker container prune (168h+ unused)"
-      /usr/bin/docker container prune --filter "until=168h" -f | tee -a "$LOG_FILE"
+      docker container prune --filter "until=168h" -f
       echo "  ✓ Old containers pruned"
     else
       echo "  ✗ Skipped container prune"
@@ -135,7 +136,7 @@ echo "" | tee -a "$LOG_FILE"
     # Prune unused images
     if prompt_user "Prune unused Docker images (including dangling)?"; then
       echo "  → Running: docker image prune (all unused, 168h+ old)"
-      /usr/bin/docker image prune -a --filter "until=168h" -f | tee -a "$LOG_FILE"
+      docker image prune -a --filter "until=168h" -f
       echo "  ✓ Unused images pruned"
     else
       echo "  ✗ Skipped image prune"

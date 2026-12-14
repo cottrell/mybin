@@ -27,9 +27,9 @@ df -h / | tail -n 1
 echo ""
 echo "=== 1. uv cache ==="
 if command -v uv >/dev/null 2>&1; then
-    run_cmd uv cache prune
+    run_cmd uv cache prune --force
 elif [[ -x "$HOME/.local/bin/uv" ]]; then
-    run_cmd "$HOME/.local/bin/uv" cache prune
+    run_cmd "$HOME/.local/bin/uv" cache prune --force
 else
     echo "  (uv not found, skipping)"
 fi
