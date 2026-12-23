@@ -1,0 +1,46 @@
+#!/bin/bash
+# Update the graphify graph of the current directory, then exit. No standing agent pane needed.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+graphify-update: update ./graphify-out for the current directory
+
+graphify-update          code and docs, one-off Claude Haiku run (uses Claude quota)
+graphify-update --code   code only, no model, free
+
+Needs an existing graph. Build the first one by hand with /graphify .
+The Haiku run skips permission prompts. It is told to write only in graphify-out/.
+EOF
+}
+
+mode=all
+case "${1:-}" in
+  "") ;;
+  --code) mode=code ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+if [[ ! -f graphify-out/graph.json ]]; then
+  echo "graphify-update: no graphify-out/graph.json in $PWD" >&2
+  exit 1
+fi
+
+exec 9>graphify-out/.graphify-update.lock
+flock -n 9 || { echo "graphify-update: already running in $PWD" >&2; exit 1; }
+
+if [[ $mode == code ]]; then
+  graphify update .
+  exit
+fi
+
+before=$(stat -c %Y graphify-out/graph.json)
+# The skill starts subagents: keep those on haiku too.
+CLAUDE_CODE_SUBAGENT_MODEL=haiku claude -p "/graphify . --update" \
+  --model haiku \
+  --dangerously-skip-permissions \
+  --append-system-prompt "Unattended run. Only update the graph. Write only inside graphify-out/. Never edit, delete or commit any other file. Never ask questions: if blocked, stop and say why." \
+  </dev/null
+after=$(stat -c %Y graphify-out/graph.json)
+[[ $after != "$before" ]] || echo "graphify-update: graph.json not rewritten (nothing changed, or the run failed: see above)" >&2
